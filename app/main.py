@@ -1,4 +1,4 @@
-from fastapi import FastAPI,HTTPException,Depends
+from fastapi import FastAPI,HTTPException,Depends,Request
 from fastapi.security import OAuth2PasswordBearer,OAuth2PasswordRequestForm
 from app.schemas import ExpenseCreate,ExpenseUpdate,UserCreate,UserLogin
 from models import Expense,User
@@ -7,10 +7,20 @@ from database import get_db
 from datetime import date
 from sqlalchemy import func
 from security import hash_password,verify_password,create_access_token,SECRET_KEY,ALGORITHM
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.util import get_remote_address
+from slowapi.errors import RateLimitExceeded
 import jwt
-app=FastAPI()
 
-oauth2_scheme=OAuth2PasswordBearer(tokenUrl="login")
+limiter = Limiter(key_func=get_remote_address)
+app = FastAPI()
+app.state.limiter = limiter
+app.add_exception_handler(
+    RateLimitExceeded,
+    _rate_limit_exceeded_handler
+)
+
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="login")
 
 def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)):
     try:
@@ -75,7 +85,8 @@ def register_user(user: UserCreate, db: Session = Depends(get_db)):
 
 
 @app.post("/login")
-def login_user( form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+@limiter.limit("5/minute")
+def login_user( request:Request,form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     existing_user = db.query(User).filter(User.email == form_data.username).first()
     if not existing_user:
         raise HTTPException(status_code=401, detail="Invalid email or password")
