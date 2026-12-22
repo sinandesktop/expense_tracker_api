@@ -1,6 +1,6 @@
 from fastapi import FastAPI,HTTPException,Depends,Request
 from fastapi.security import OAuth2PasswordBearer,OAuth2PasswordRequestForm
-from app.schemas import ExpenseCreate,ExpenseUpdate,UserCreate,UserLogin
+from app.schemas import ExpenseCreate,ExpenseUpdate,UserCreate,UserLogin,ExpenseResponse,ExpenseActionResponse,ExpenseSummaryResponse,CategorySummaryResponse
 from models import Expense,User
 from sqlalchemy.orm import Session
 from database import get_db
@@ -101,7 +101,7 @@ def login_user( request:Request,form_data: OAuth2PasswordRequestForm = Depends()
 
 
 
-@app.post("/expenses")
+@app.post("/expenses",response_model=ExpenseActionResponse)
 def create_expense(expense:ExpenseCreate,db:Session=Depends(get_db),current_user: User = Depends(get_current_user)):
     expense_data=expense.model_dump()
     new_expense=Expense(**expense_data,user_id=current_user.id)
@@ -112,13 +112,13 @@ def create_expense(expense:ExpenseCreate,db:Session=Depends(get_db),current_user
 
 
 
-@app.get("/expenses")
+@app.get("/expenses", response_model=list[ExpenseResponse])
 def get_expenses(db:Session=Depends(get_db),current_user: User = Depends(get_current_user)):
     expenses = db.query(Expense).filter(Expense.user_id == current_user.id).all()
     return expenses
 
 
-@app.get("/expenses/filter")
+@app.get("/expenses/filter",response_model=list[ExpenseResponse])
 def get_expense_by_category(category:str,db:Session=Depends(get_db),current_user: User = Depends(get_current_user)):
     expenses=db.query(Expense).filter(Expense.category.ilike(category), Expense.user_id == current_user.id).all()
     if not expenses:
@@ -126,7 +126,7 @@ def get_expense_by_category(category:str,db:Session=Depends(get_db),current_user
     return expenses
 
 
-@app.get("/expenses/filter-by-date")
+@app.get("/expenses/filter-by-date", response_model=list[ExpenseResponse])
 def get_expense_by_date(expense_date:date,db:Session=Depends(get_db),current_user:User = Depends(get_current_user)):
     expensedate=expense_date.isoformat()
     expenses=db.query(Expense).filter(Expense.date==expensedate,Expense.user_id == current_user.id).all()
@@ -134,7 +134,7 @@ def get_expense_by_date(expense_date:date,db:Session=Depends(get_db),current_use
         raise HTTPException(status_code=404, detail="No expenses found for this date")
     return expenses
 
-@app.get("/expenses/filter-by-date-range")
+@app.get("/expenses/filter-by-date-range",response_model=list[ExpenseResponse])
 def get_expense_by_date_range(start_date:date, end_date:date, db:Session=Depends(get_db),current_user: User = Depends(get_current_user)):
     if start_date > end_date:
         raise HTTPException(status_code=400, detail="Start date cannot be after end date")
@@ -146,7 +146,7 @@ def get_expense_by_date_range(start_date:date, end_date:date, db:Session=Depends
     return expenses
 
 
-@app.get("/expenses/search")
+@app.get("/expenses/search",response_model=list[ExpenseResponse])
 def search_expenses(keyword:str,db:Session=Depends(get_db),current_user: User = Depends(get_current_user)):
     expenses=db.query(Expense).filter(Expense.title.ilike(f"%{keyword}%"),Expense.user_id == current_user.id).all()
     if not expenses:
@@ -154,20 +154,20 @@ def search_expenses(keyword:str,db:Session=Depends(get_db),current_user: User = 
     return expenses
 
 
-@app.get("/expenses/summary")
+@app.get("/expenses/summary",response_model=ExpenseSummaryResponse)
 def get_expense_summary(db:Session=Depends(get_db),current_user: User = Depends(get_current_user)):
     total_amount = db.query(func.sum(Expense.amount)).filter(Expense.user_id == current_user.id).scalar() or 0.0
     return { "total_amount": total_amount}
 
 
-@app.get("/expenses/summary/category")
+@app.get("/expenses/summary/category",response_model=list[CategorySummaryResponse])
 def get_expense_summary_by_category(db:Session=Depends(get_db),current_user: User = Depends(get_current_user)):
     summary=db.query(Expense.category,func.sum(Expense.amount).label("total_amount")).filter(Expense.user_id == current_user.id).group_by(Expense.category).all()
     return [{"category":category,"total_amount":total_amount} for category,total_amount in summary]
 
 
 
-@app.get("/expenses/{expense_id}")
+@app.get("/expenses/{expense_id}", response_model=ExpenseResponse)
 def get_expense(expense_id: int, db: Session = Depends(get_db),current_user: User = Depends(get_current_user)):
     expense = db.query(Expense).filter(Expense.id == expense_id,Expense.user_id == current_user.id).first()
     if expense:
@@ -175,7 +175,7 @@ def get_expense(expense_id: int, db: Session = Depends(get_db),current_user: Use
     raise HTTPException(status_code=404, detail="Expense not found")
 
 
-@app.put("/expenses/{expense_id}")
+@app.put("/expenses/{expense_id}",response_model=ExpenseActionResponse)
 def update_expense(expense_id:int,expense_update:ExpenseUpdate,db:Session=Depends(get_db),current_user: User = Depends(get_current_user)):
     expense = db.query(Expense).filter(Expense.id == expense_id,Expense.user_id == current_user.id).first()
     if not expense:
@@ -188,7 +188,7 @@ def update_expense(expense_id:int,expense_update:ExpenseUpdate,db:Session=Depend
     return {"message": "Expense updated successfully", "expense": expense}
 
 
-@app.delete("/expenses/{expense_id}")
+@app.delete("/expenses/{expense_id}",response_model=ExpenseActionResponse)
 def delete_expense(expense_id:int ,db:Session=Depends(get_db),current_user: User = Depends(get_current_user)):
     expense = db.query(Expense).filter(Expense.id == expense_id,Expense.user_id == current_user.id).first()
     if not expense:

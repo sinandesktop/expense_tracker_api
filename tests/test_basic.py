@@ -252,27 +252,27 @@ def test_get_expenses(isolated_client):
 
 
 def test_get_expense_by_id(isolated_client):
-     register_response = isolated_client.post(
-                        "/register",
-                        json={
-                            "username": "testuser",
-                            "email": "test@example.com",
-                            "password": "testpassword123"
-                        }
-                    )
-     assert register_response.status_code == 200
+    register_response = isolated_client.post(
+        "/register",
+        json={
+            "username": "testuser",
+            "email": "test@example.com",
+            "password": "testpassword123"
+        }
+    )
+    assert register_response.status_code == 200
      
-     login_response = isolated_client.post(
+    login_response = isolated_client.post(
         "/login",
         data={
             "username": "test@example.com",
             "password": "testpassword123"
         }
     )
-     assert login_response.status_code == 200
-     token = login_response.json()["access_token"]
+    assert login_response.status_code == 200
+    token = login_response.json()["access_token"]
 
-     create_response = isolated_client.post(
+    create_response = isolated_client.post(
                  "/expenses",
                  headers={
                      "Authorization": f"Bearer {token}"
@@ -284,17 +284,17 @@ def test_get_expense_by_id(isolated_client):
                      "date": "2026-12-19"
                  }
              )
-     assert create_response.status_code == 200
-     expense_id = create_response.json()["expense"]["id"]
+    assert create_response.status_code == 200
+    expense_id = create_response.json()["expense"]["id"]
 
-     response = isolated_client.get(
+    response = isolated_client.get(
         f"/expenses/{expense_id}",
         headers={
             "Authorization": f"Bearer {token}"
         }
     )
-     assert response.status_code == 200
-     assert response.json()["title"] == "Lunch"
+    assert response.status_code == 200
+    assert response.json()["title"] == "Lunch"
 
 def test_get_nonexistent_expense(isolated_client):
     
@@ -435,3 +435,4 @@ def test_delete_expense(isolated_client):
       }
     )
     assert check_response.status_code == 404
+    
